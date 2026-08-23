@@ -8,6 +8,11 @@ class FSMValidator:
 
         states = fsm.states
         initial_state = fsm.initial_state
+        initial_state_name = (
+            initial_state.name
+            if hasattr(initial_state, "name")
+            else initial_state
+        )
         transitions = fsm.transitions
 
         # 1. Check for empty FSM
@@ -21,24 +26,24 @@ class FSMValidator:
         # 3. Check initial state
         if initial_state is None:
             result.add_error("Initial state has not been defined.")
-        elif initial_state not in states:
+        elif initial_state_name not in states:
             result.add_error(
-                f"Initial state '{initial_state}' does not exist."
+                f"Initial state '{initial_state_name}' does not exist."
             )
 
         # 4. Check transitions
         self._check_transitions(states, transitions, result)
 
         # 5. Check unreachable states
-        if initial_state is not None and initial_state in states:
+        if initial_state_name is not None and initial_state_name in states:
             self._check_unreachable_states(
                 states,
-                initial_state,
+                initial_state_name,
                 transitions,
                 result
             )
 
-        return result
+        return result   
 
     def _check_duplicate_states(self, states, result):
         seen = set()
@@ -60,6 +65,18 @@ class FSMValidator:
             target = transition.target
             event = transition.event
 
+            source_name = (
+                source.name
+                if hasattr(source, "name")
+                else source
+            )
+
+            target_name = (
+                target.name
+                if hasattr(target, "name")
+                else target
+            )
+
             # Check missing transition information
             if not source:
                 result.add_error(
@@ -77,18 +94,18 @@ class FSMValidator:
                 )
 
             # Only check states if source and target exist
-            if source and source not in states:
+            if source_name and source_name not in states:
                 result.add_error(
-                    f"Transition references undefined state '{source}'."
+                    f"Transition references undefined state '{source_name}'."
                 )
 
-            if target and target not in states:
+            if target_name and target_name not in states:
                 result.add_error(
-                    f"Transition references undefined state '{target}'."
+                    f"Transition references undefined state '{target_name}'."
                 )
 
             # Check duplicate transitions
-            transition_key = (source, target, event)
+            transition_key = (source_name, target_name, event)
 
             if transition_key in seen_transitions:
                 result.add_warning(
@@ -98,9 +115,9 @@ class FSMValidator:
                 seen_transitions.add(transition_key)
 
             # Check self-loops
-            if source and target and source == target:
+            if source_name and target_name and source_name == target_name:
                 result.add_info(
-                    f"State '{source}' contains a self-loop."
+                    f"State '{source_name}' contains a self-loop."
                 )
 
     def _check_unreachable_states(
@@ -122,11 +139,23 @@ class FSMValidator:
             reachable.add(current_state)
 
             for transition in transitions:
+                source_name = (
+                    transition.source.name
+                    if hasattr(transition.source, "name")
+                    else transition.source
+                )
+
+                target_name = (
+                    transition.target.name
+                    if hasattr(transition.target, "name")
+                    else transition.target
+                )
+
                 if (
-                    transition.source == current_state
-                    and transition.target in states
+                    source_name == current_state
+                    and target_name in states
                 ):
-                    queue.append(transition.target)
+                    queue.append(target_name)
 
         for state in states:
             if state not in reachable:
